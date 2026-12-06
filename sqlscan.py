@@ -849,6 +849,15 @@ def prompt_table_selection(tables):
     return chosen
 
 
+def _csv_safe(v):
+    """Neutralize CSV formula injection: dumped cells come straight from an
+    untrusted database, and a value starting with =, +, -, @ or a tab is
+    interpreted as a formula by Excel/LibreOffice/Google Sheets when the
+    file is later opened there."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
 def save_dump_to_dir(dump, dump_dir, target_label):
     """Write one CSV file per dumped table under dump_dir. Returns the list
     of file paths written."""
@@ -859,8 +868,8 @@ def save_dump_to_dir(dump, dump_dir, target_label):
         path = os.path.join(dump_dir, f"{safe_label}__{table}.csv")
         with open(path, "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
-            w.writerow(info["columns"])
-            w.writerows(info["rows"])
+            w.writerow([_csv_safe(c) for c in info["columns"]])
+            w.writerows([_csv_safe(cell) for cell in row] for row in info["rows"])
         written.append(path)
     return written
 
